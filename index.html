@@ -107,7 +107,14 @@
             <ul class="category-list" id="categories-list"></ul>
           </div>
           <div class="card categories-detail-card">
-            <div class="card-title" id="category-detail-title">Select a category</div>
+            <div class="flex-between mb-16">
+              <div class="card-title" id="category-detail-title" style="margin-bottom:0;">Select a category</div>
+              <div class="toggle-group" id="category-scale-toggle">
+                <button class="toggle-btn active" data-scale="local">Local</button>
+                <button class="toggle-btn" data-scale="global-local">Global Timeline</button>
+                <button class="toggle-btn" data-scale="global">Global Scale</button>
+              </div>
+            </div>
             <div class="chart-container" id="category-detail-chart-container" style="display:none;">
               <canvas id="category-detail-chart"></canvas>
             </div>

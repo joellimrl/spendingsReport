@@ -275,6 +275,8 @@ function renderTransactions() {
 // --- Categories Tab ---
 
 let categoriesInitialized = false;
+let categoryScale = 'local';
+let currentCategory = null;
 
 function renderCategories() {
   if (categoriesInitialized) return;
@@ -301,12 +303,22 @@ function renderCategories() {
     }
   });
 
+  document.getElementById('category-scale-toggle').addEventListener('click', e => {
+    const btn = e.target.closest('.toggle-btn');
+    if (!btn) return;
+    document.querySelectorAll('#category-scale-toggle .toggle-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    categoryScale = btn.dataset.scale;
+    if (currentCategory) showCategoryDetail(currentCategory);
+  });
+
   if (categories.length > 0) {
     showCategoryDetail(categories[0].name);
   }
 }
 
 function showCategoryDetail(categoryName) {
+  currentCategory = categoryName;
   document.getElementById('category-detail-title').textContent = categoryName;
   document.getElementById('category-detail-chart-container').style.display = 'block';
 
@@ -317,14 +329,30 @@ function showCategoryDetail(categoryName) {
     monthlyTotals[t.yearMonth] += t.absAmount;
   });
 
-  const sorted = Object.entries(monthlyTotals)
-    .sort((a, b) => a[0].localeCompare(b[0]))
-    .map(([month, total]) => ({ month, total }));
+  let chartData;
+  let yMax = undefined;
+
+  if (categoryScale === 'global') {
+    const allMonthly = SpendingData.getMonthlyTotals();
+    const allMonthKeys = allMonthly.map(m => m.month);
+    chartData = allMonthKeys.map(m => ({ month: m, total: monthlyTotals[m] || 0 }));
+    const globalMax = Math.max(...allMonthly.map(m => m.total));
+    yMax = globalMax;
+  } else if (categoryScale === 'global-local') {
+    const allMonthly = SpendingData.getMonthlyTotals();
+    const allMonthKeys = allMonthly.map(m => m.month);
+    chartData = allMonthKeys.map(m => ({ month: m, total: monthlyTotals[m] || 0 }));
+  } else {
+    chartData = Object.entries(monthlyTotals)
+      .sort((a, b) => a[0].localeCompare(b[0]))
+      .map(([month, total]) => ({ month, total }));
+  }
 
   destroyChart('category-detail');
-  activeCharts['category-detail'] = Charts.monthlyTrend('category-detail-chart', sorted);
+  activeCharts['category-detail'] = Charts.monthlyTrend('category-detail-chart', chartData, yMax);
 
   const total = expenses.reduce((s, t) => s + t.absAmount, 0);
+  const sorted = Object.entries(monthlyTotals).sort((a, b) => a[0].localeCompare(b[0]));
   const avg = sorted.length > 0 ? total / sorted.length : 0;
 
   document.getElementById('category-detail-stats').innerHTML = `

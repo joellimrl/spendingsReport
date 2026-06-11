@@ -14,7 +14,7 @@ const Charts = (() => {
   Chart.defaults.elements.point.hoverRadius = 5;
   Chart.defaults.elements.line.tension = 0.3;
 
-  function monthlyTrend(canvasId, data) {
+  function monthlyTrend(canvasId, data, yMax) {
     const ctx = document.getElementById(canvasId).getContext('2d');
     return new Chart(ctx, {
       type: 'line',
@@ -40,6 +40,7 @@ const Charts = (() => {
           },
           y: {
             grid: { color: '#F1F5F9' },
+            max: yMax || undefined,
             ticks: {
               callback: v => '$' + (v >= 1000 ? (v/1000).toFixed(1) + 'k' : v)
             }

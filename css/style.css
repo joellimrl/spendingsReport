@@ -749,3 +749,38 @@ select.filter-input {
 .flex-between { display: flex; justify-content: space-between; align-items: center; }
 .gap-16 { gap: 16px; }
 .gap-24 { gap: 24px; }
+
+/* Toggle group */
+.toggle-group {
+  display: flex;
+  gap: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+}
+
+.toggle-btn {
+  padding: 6px 14px;
+  font-size: 12px;
+  font-weight: 500;
+  font-family: inherit;
+  color: var(--text-muted);
+  background: var(--card);
+  border: none;
+  cursor: pointer;
+  transition: all var(--transition);
+}
+
+.toggle-btn:not(:last-child) {
+  border-right: 1px solid var(--border);
+}
+
+.toggle-btn:hover {
+  color: var(--text);
+  background: var(--bg);
+}
+
+.toggle-btn.active {
+  background: var(--primary);
+  color: white;
+}
