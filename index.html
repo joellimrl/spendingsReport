@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Spending Dashboard</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header class="header">
+    <div class="container">
+      <div>
+        <h1>Spending Dashboard</h1>
+        <p class="subtitle">All-time spending visualisation</p>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <div class="loading" id="loading">Loading spending data...</div>
+
+    <div id="content" style="display:none;">
+      <!-- Tabs -->
+      <div class="tabs">
+        <button class="tab active" data-tab="overview">Overview</button>
+        <button class="tab" data-tab="transactions">Transactions</button>
+        <button class="tab" data-tab="categories">Categories</button>
+        <button class="tab" data-tab="trends">Trends</button>
+        <button class="tab" data-tab="heatmap">Heatmap</button>
+      </div>
+
+      <!-- Overview Tab -->
+      <div class="tab-content active" id="tab-overview">
+        <div class="stats-grid" id="overview-stats"></div>
+        <div class="section">
+          <div class="card">
+            <div class="card-title">Monthly Spending Trend</div>
+            <div class="chart-container tall">
+              <canvas id="overview-monthly-chart"></canvas>
+            </div>
+          </div>
+        </div>
+        <div class="section grid grid-2">
+          <div class="card">
+            <div class="card-title">Yearly Totals</div>
+            <div class="chart-container">
+              <canvas id="overview-yearly-chart"></canvas>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-title">Category Breakdown</div>
+            <div class="chart-container">
+              <canvas id="overview-category-chart"></canvas>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Transactions Tab -->
+      <div class="tab-content" id="tab-transactions">
+        <div class="filters">
+          <input type="text" class="filter-input" id="filter-search" placeholder="Search by description...">
+          <select class="filter-input" id="filter-category">
+            <option value="">All Categories</option>
+          </select>
+          <input type="date" class="filter-input" id="filter-date-start" title="Start date">
+          <input type="date" class="filter-input" id="filter-date-end" title="End date">
+          <select class="filter-input" id="filter-preset">
+            <option value="">Custom Range</option>
+            <option value="all">All Time</option>
+            <option value="this-year">This Year</option>
+            <option value="last-year">Last Year</option>
+            <option value="last-6">Last 6 Months</option>
+            <option value="last-3">Last 3 Months</option>
+            <option value="this-month">This Month</option>
+          </select>
+          <div class="filter-results" id="filter-results"></div>
+        </div>
+
+        <div class="stats-grid" id="transactions-stats"></div>
+
+        <div class="section">
+          <div class="card">
+            <div style="overflow-x:auto;">
+              <table class="data-table" id="transactions-table">
+                <thead>
+                  <tr>
+                    <th data-sort="date">Date</th>
+                    <th data-sort="note">Description</th>
+                    <th data-sort="category">Category</th>
+                    <th data-sort="amount">Amount</th>
+                  </tr>
+                </thead>
+                <tbody></tbody>
+              </table>
+            </div>
+            <div class="pagination" id="pagination"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Categories Tab -->
+      <div class="tab-content" id="tab-categories">
+        <div class="categories-layout">
+          <div class="card categories-list-card">
+            <div class="card-title">All Categories</div>
+            <ul class="category-list" id="categories-list"></ul>
+          </div>
+          <div class="card categories-detail-card">
+            <div class="card-title" id="category-detail-title">Select a category</div>
+            <div class="chart-container" id="category-detail-chart-container" style="display:none;">
+              <canvas id="category-detail-chart"></canvas>
+            </div>
+            <div id="category-detail-stats" class="mt-16"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Trends Tab -->
+      <div class="tab-content" id="tab-trends">
+        <div class="section grid grid-2">
+          <div class="card">
+            <div class="card-title">Monthly Average Per Year</div>
+            <div class="chart-container">
+              <canvas id="trends-avg-chart"></canvas>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-title">Day of Week Average</div>
+            <div class="chart-container">
+              <canvas id="trends-dow-chart"></canvas>
+            </div>
+          </div>
+        </div>
+        <div class="section">
+          <div class="card">
+            <div class="card-title">30-Day Rolling Average</div>
+            <div class="chart-container tall">
+              <canvas id="trends-rolling-chart"></canvas>
+            </div>
+          </div>
+        </div>
+        <div class="section">
+          <div class="card">
+            <div class="card-title">Category Trends Over Time</div>
+            <div class="chart-container tall">
+              <canvas id="trends-category-chart"></canvas>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Heatmap Tab -->
+      <div class="tab-content" id="tab-heatmap">
+        <div class="card">
+          <div class="card-title">Spending Intensity</div>
+          <div class="year-selector" id="heatmap-year-selector"></div>
+          <div class="heatmap-container" id="heatmap-container"></div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="js/data.js"></script>
+  <script src="js/charts.js"></script>
+  <script src="js/multi.js"></script>
+</body>
+</html>
