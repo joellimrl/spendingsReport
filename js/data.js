@@ -215,6 +215,95 @@ const SpendingData = (() => {
     return getExpenses().filter(t => t.yearMonth === yearMonth);
   }
 
+  // Infer trips: any day with a Travel / Accoms / Vacation transaction is a trip day.
+  // All expenses on that day are counted as trip spending.
+  // Days within ±5 days of each other that share a meaningful word are merged into one trip.
+  function getTrips() {
+    const TRIP_CATS = new Set(['Travel', 'Accoms', 'Vacation']);
+    const expenses = getExpenses();
+
+    // Use local calendar date to avoid UTC-offset shifting the day (toISOString subtracts TZ offset)
+    function localKey(d) {
+      return d.getFullYear() + '-' +
+        String(d.getMonth() + 1).padStart(2, '0') + '-' +
+        String(d.getDate()).padStart(2, '0');
+    }
+
+    const tripDates = new Set();
+    expenses.forEach(t => {
+      if (TRIP_CATS.has(t.category)) {
+        tripDates.add(localKey(t.date));
+      }
+    });
+
+    const tripMap = {};
+    expenses.forEach(t => {
+      const dk = localKey(t.date);
+      if (!tripDates.has(dk)) return;
+      if (!tripMap[dk]) tripMap[dk] = { date: t.date, dateKey: dk, total: 0, travelNotes: [], txns: [] };
+      tripMap[dk].total += t.absAmount;
+      tripMap[dk].txns.push(t);
+      if (TRIP_CATS.has(t.category)) tripMap[dk].travelNotes.push(t.note);
+    });
+
+    // Sort days chronologically then merge nearby trips that share a keyword
+    let days = Object.values(tripMap).sort((a, b) => a.date - b.date);
+
+    function keywords(notes) {
+      return new Set(
+        notes.join(' ').toLowerCase()
+          .split(/\W+/)
+          .filter(w => w.length > 3 && !['from','with','and','the','for','klook','youtrip','cash','trip','topup'].includes(w))
+      );
+    }
+
+    function sharesKeyword(a, b) {
+      const ka = keywords(a.travelNotes);
+      for (const w of keywords(b.travelNotes)) {
+        if (ka.has(w)) return true;
+      }
+      return false;
+    }
+
+    const MS_PER_DAY = 86400000;
+    const merged = [];
+    const used = new Array(days.length).fill(false);
+
+    for (let i = 0; i < days.length; i++) {
+      if (used[i]) continue;
+      let group = { ...days[i], txns: [...days[i].txns], travelNotes: [...days[i].travelNotes] };
+      for (let j = i + 1; j < days.length; j++) {
+        if (used[j]) continue;
+        const daysDiff = Math.abs(days[j].date - group.date) / MS_PER_DAY;
+        if (daysDiff > 5) break;
+        if (sharesKeyword(group, days[j])) {
+          group.total += days[j].total;
+          group.txns = group.txns.concat(days[j].txns);
+          group.travelNotes = group.travelNotes.concat(days[j].travelNotes);
+          used[j] = true;
+        }
+      }
+      merged.push(group);
+    }
+
+    return merged
+      .map(trip => ({
+        ...trip,
+        name: trip.travelNotes.slice(0, 2).join(' / ') || 'Unknown',
+      }))
+      .sort((a, b) => b.date - a.date);
+  }
+
+  // Monthly totals with a 3-month rolling average overlaid
+  function getRolling3MonthData() {
+    const monthly = getMonthlyTotals();
+    return monthly.map((m, i) => {
+      const window = monthly.slice(Math.max(0, i - 2), i + 1);
+      const rolling3m = window.reduce((s, w) => s + w.total, 0) / window.length;
+      return { month: m.month, total: m.total, rolling3m };
+    });
+  }
+
   function getCategoryColor(index) {
     return CATEGORY_COLORS[index % CATEGORY_COLORS.length];
   }
@@ -241,7 +330,8 @@ const SpendingData = (() => {
     getYears, getCategories, getMonthlyTotals, getYearlyTotals,
     getDailyTotals, getDayOfWeekAverages, getTopExpenses,
     getCategoryTrends, getMonthlyAvgPerYear, getRollingAverage,
-    getMonthData, getCategoryColor, formatCurrency, formatMonth, formatDate,
+    getMonthData, getTrips, getRolling3MonthData,
+    getCategoryColor, formatCurrency, formatMonth, formatDate,
     CATEGORY_COLORS
   };
 })();

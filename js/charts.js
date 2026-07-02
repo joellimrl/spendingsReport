@@ -420,8 +420,116 @@ const Charts = (() => {
     container.appendChild(legend);
   }
 
+  function rolling3Month(canvasId, data) {
+    const sampled = data.filter((_, i) => i % 2 === 0);
+    const ctx = document.getElementById(canvasId).getContext('2d');
+    return new Chart(ctx, {
+      type: 'bar',
+      data: {
+        labels: sampled.map(d => SpendingData.formatMonth(d.month)),
+        datasets: [
+          {
+            type: 'bar',
+            label: 'Monthly Spending',
+            data: sampled.map(d => d.total),
+            backgroundColor: 'rgba(79, 107, 246, 0.25)',
+            borderColor: 'rgba(79, 107, 246, 0.5)',
+            borderWidth: 1,
+            borderRadius: 3,
+            order: 2
+          },
+          {
+            type: 'line',
+            label: '3-Month Rolling Avg',
+            data: sampled.map(d => d.rolling3m),
+            borderColor: '#F97066',
+            backgroundColor: 'transparent',
+            borderWidth: 2,
+            pointRadius: 0,
+            pointHoverRadius: 5,
+            tension: 0.3,
+            order: 1
+          }
+        ]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        interaction: { intersect: false, mode: 'index' },
+        scales: {
+          x: {
+            grid: { display: false },
+            ticks: { maxTicksLimit: 12, maxRotation: 0 }
+          },
+          y: {
+            grid: { color: '#F1F5F9' },
+            ticks: {
+              callback: v => '$' + (v >= 1000 ? (v / 1000).toFixed(1) + 'k' : v)
+            }
+          }
+        },
+        plugins: {
+          legend: {
+            display: true,
+            position: 'top',
+            labels: { boxWidth: 12, boxHeight: 12, padding: 12, font: { size: 11 } }
+          },
+          tooltip: {
+            callbacks: {
+              label: ctx => `${ctx.dataset.label}: ${SpendingData.formatCurrency(ctx.raw)}`
+            }
+          }
+        }
+      }
+    });
+  }
+
+  function tripsBar(canvasId, trips) {
+    // All time, ≥$500, excluding JB day trips
+    const display = trips
+      .filter(t => t.total >= 300)
+      .filter(t => !t.travelNotes.some(n => /\bjb\b/i.test(n)))
+      .reverse();
+    const ctx = document.getElementById(canvasId).getContext('2d');
+    return new Chart(ctx, {
+      type: 'bar',
+      data: {
+        labels: display.map(t => SpendingData.formatDate(t.date)),
+        datasets: [{
+          label: 'Trip Cost',
+          data: display.map(t => t.total),
+          backgroundColor: display.map((_, i) => SpendingData.getCategoryColor(i)),
+          borderRadius: 5,
+          borderSkipped: false
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        scales: {
+          x: { grid: { display: false }, ticks: { maxRotation: 35 } },
+          y: {
+            grid: { color: '#F1F5F9' },
+            ticks: {
+              callback: v => '$' + (v >= 1000 ? (v / 1000).toFixed(1) + 'k' : v)
+            }
+          }
+        },
+        plugins: {
+          tooltip: {
+            callbacks: {
+              title: (items) => display[items[0].dataIndex].name,
+              label: ctx => 'Total: ' + SpendingData.formatCurrency(ctx.raw)
+            }
+          }
+        }
+      }
+    });
+  }
+
   return {
     monthlyTrend, yearlyComparison, categoryDoughnut, categoryBar,
-    dayOfWeek, categoryTrends, rollingAverage, monthlyDetail, buildHeatmap
+    dayOfWeek, categoryTrends, rollingAverage, rolling3Month, tripsBar,
+    monthlyDetail, buildHeatmap
   };
 })();

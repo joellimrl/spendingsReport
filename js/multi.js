@@ -1,3 +1,64 @@
+// Manual trip display overrides — names and extra merges for the Trips tab only.
+// Keys are dateKeys (YYYY-MM-DD) of the primary/anchor trip day after auto-merging.
+// `also` lists additional dateKeys to fold into this entry (for gaps >5 days the auto-merger misses).
+const TRIP_DISPLAY_OVERRIDES = {
+  '2019-02-22': { name: 'HK (Army)' },
+  '2019-09-25': { name: 'Taiwan (Army)' },
+  '2020-01-01': { name: 'Japan (NUSH)' },
+  '2022-04-01': { name: 'Korea (Solo)', also: ['2022-04-16'] },
+  '2022-12-13': { name: 'Bintan 1 (HW)' },
+  '2023-03-12': { name: 'Bintan 2 (HW)' },
+  '2023-06-11': { name: 'Bintan 3 (HW & Friends)' },
+  '2023-08-09': { name: 'Thailand (NUSH)' },
+  '2023-09-02': { name: 'Taiwan (HW)', also: ['2023-09-03'] },
+  '2023-11-11': { name: 'Korea (Sia)', also: ['2023-11-18'] },
+  '2023-12-15': { name: 'Langkawi (HW)' },
+  '2024-06-02': { name: 'Cebu (HW)', also: ['2024-06-09'] },
+  '2024-07-30': { name: 'Vietnam (NUSH)' },
+  '2024-08-30': { name: 'Penang (HW)' },
+  '2024-12-18': { name: 'Bali (HW)' },
+  '2025-03-28': { name: 'Batam (HW)' },
+  '2025-05-30': { name: 'Cruise (HW)' },
+  '2025-09-13': { name: 'NZ (HW)' },
+  '2026-01-01': { name: 'Taiwan (HW)' },
+  '2026-04-25': { name: 'Japan (HW)' },
+  '2026-06-25': { name: 'Penang (NUSH)' },
+  '2026-11-07': { name: 'Korea (HW)' },
+};
+
+function applyTripOverrides(trips) {
+  const dateMap = {};
+  trips.forEach(t => { dateMap[t.dateKey] = t; });
+
+  // Pre-mark all `also` entries so they're skipped regardless of iteration order
+  const absorbed = new Set();
+  Object.values(TRIP_DISPLAY_OVERRIDES).forEach(override => {
+    (override.also || []).forEach(dk => absorbed.add(dk));
+  });
+
+  const result = [];
+
+  for (const trip of trips) {
+    if (absorbed.has(trip.dateKey)) continue;
+    const override = TRIP_DISPLAY_OVERRIDES[trip.dateKey];
+    if (override) {
+      const merged = { ...trip, name: override.name, txns: [...trip.txns] };
+      (override.also || []).forEach(dk => {
+        const other = dateMap[dk];
+        if (other) {
+          merged.total += other.total;
+          merged.txns = merged.txns.concat(other.txns);
+        }
+      });
+      result.push(merged);
+    } else {
+      result.push(trip);
+    }
+  }
+
+  return result;
+}
+
 document.addEventListener('DOMContentLoaded', async () => {
   await SpendingData.load();
 
@@ -33,6 +94,7 @@ function initTabs() {
       else if (name === 'transactions') renderTransactions();
       else if (name === 'categories') renderCategories();
       else if (name === 'trends') renderTrends();
+      else if (name === 'trips') renderTrips();
       else if (name === 'heatmap') renderHeatmapTab();
     });
   });
@@ -94,7 +156,7 @@ function renderTransactions() {
   categories.forEach(c => {
     const opt = document.createElement('option');
     opt.value = c.name;
-    opt.textContent = `${c.name} (${c.count})`;
+    opt.textContent = `${Categories.getDisplayName(c.name)} (${c.count})`;
     categorySelect.appendChild(opt);
   });
 
@@ -211,7 +273,7 @@ function renderTransactions() {
       <tr>
         <td>${SpendingData.formatDate(t.date)}</td>
         <td>${t.note}</td>
-        <td><span class="category-badge">${t.category}</span></td>
+        <td><span class="category-badge">${Categories.getDisplayName(t.category)}</span></td>
         <td class="amount ${t.isExpense ? 'negative' : 'positive'}">
           ${t.isExpense ? '-' : '+'}${SpendingData.formatCurrency(t.absAmount)}
         </td>
@@ -288,7 +350,7 @@ function renderCategories() {
   list.innerHTML = categories.map((c, i) => `
     <li class="category-item ${i === 0 ? 'active' : ''}" data-category="${c.name}">
       <div class="cat-color" style="background:${SpendingData.getCategoryColor(i)}"></div>
-      <div class="cat-name">${c.name}</div>
+      <div class="cat-name">${Categories.getDisplayName(c.name)}</div>
       <div class="cat-amount">${SpendingData.formatCurrency(c.total)}</div>
       <div class="cat-count">${c.count}x</div>
     </li>
@@ -319,7 +381,7 @@ function renderCategories() {
 
 function showCategoryDetail(categoryName) {
   currentCategory = categoryName;
-  document.getElementById('category-detail-title').textContent = categoryName;
+  document.getElementById('category-detail-title').textContent = Categories.getDisplayName(categoryName);
   document.getElementById('category-detail-chart-container').style.display = 'block';
 
   const expenses = SpendingData.getExpenses().filter(t => t.category === categoryName);
@@ -417,7 +479,34 @@ function renderTrends() {
 
   activeCharts['trends-dow'] = Charts.dayOfWeek('trends-dow-chart', SpendingData.getDayOfWeekAverages());
   activeCharts['trends-rolling'] = Charts.rollingAverage('trends-rolling-chart', SpendingData.getRollingAverage());
+  activeCharts['trends-rolling3m'] = Charts.rolling3Month('trends-rolling3m-chart', SpendingData.getRolling3MonthData());
   activeCharts['trends-category'] = Charts.categoryTrends('trends-category-chart', SpendingData.getCategoryTrends(8));
+}
+
+// --- Trips Tab ---
+
+let tripsInitialized = false;
+
+function renderTrips() {
+  if (tripsInitialized) return;
+  tripsInitialized = true;
+
+  const trips = applyTripOverrides(SpendingData.getTrips());
+  const tableTrips = trips
+    .filter(t => t.total >= 300)
+    .filter(t => !t.travelNotes.some(n => /\bjb\b/i.test(n)));
+
+  activeCharts['trips-bar'] = Charts.tripsBar('trips-chart', trips);
+
+  const tbody = document.querySelector('#trips-table tbody');
+  tbody.innerHTML = tableTrips.map(t => `
+    <tr>
+      <td>${SpendingData.formatDate(t.date)}</td>
+      <td>${t.name}</td>
+      <td>${t.txns.length}</td>
+      <td class="amount negative">-${SpendingData.formatCurrency(t.total)}</td>
+    </tr>
+  `).join('');
 }
 
 // --- Heatmap Tab ---
